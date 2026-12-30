@@ -9,6 +9,8 @@ def cn(n):
     return t + "十" + (C[n % 10] if n % 10 else "")
 # "得"单独念会变成轻声 de，用同音字"德"让它读 dé
 clips = {"end": "太棒啦，今天完成了！", "hatch": "哇，新的小动物孵出来啦！"}
+for i, n in enumerate("小猫头鹰 橘子小猫 蝴蝶结小兔 垂耳小狗 熊猫宝宝 小狐狸 小海豚 六角恐龙 小萌龙 花蝴蝶 月亮树懒 独角兽 滑板小黄鸭".split()):
+    clips[f"gift-{i}"] = f"恭喜过关！送给你一只{n}！"
 for a in range(1, 10):
     for b in range(1, 10):
         p = a * b
