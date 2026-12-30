@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>口诀动物园</title>
-<meta name="claude:search" content="练九九乘法口诀的儿童游戏。分 13 关学习 45 句口诀，先录音跟读，再用数字键盘答题，过关送小动物；答错会看到点阵图并重练；隔天还记得，动物蛋就会孵出来。主角是一只毛茸茸的小企鹅，画面是蓝天草地的动物园，有动物卡片墙和家长页。也叫九九乘法表游戏、times table game。">
+<meta name="claude:search" content="练九九乘法口诀的儿童游戏。分 13 关学习 45 句口诀，先录音跟读，再用数字键盘答题，过关送小动物；可注册多个孩子的本机账号；答错会看到点阵图并重练；隔天还记得，动物蛋就会孵出来。主角是一只毛茸茸的小企鹅，画面是蓝天草地的动物园，有动物卡片墙和家长页。也叫九九乘法表游戏、times table game。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=ZCOOL+KuaiLe&display=swap" media="print" onload="this.media='all'">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
@@ -29,7 +29,7 @@ nav button[aria-current=page]{background:var(--paper);color:var(--ink)}
 /* home */
 .scene{position:relative;background:linear-gradient(var(--sky),var(--sky2));overflow:hidden;--h:clamp(350px,50vh,470px);height:var(--h)}
 .scene>svg{position:absolute;inset:0;width:100%;height:100%}
-.scene .wrap{position:relative;text-align:center;padding-top:26px}
+.scene .wrap{position:relative;text-align:center;padding-top:26px}@media(max-width:560px){.scene .wrap{padding-top:58px}.scene{--h:400px}}
 .scene h1{font-size:clamp(40px,8vw,52px)}
 .scene p{margin:6px 0 14px;font-weight:600}
 .herd{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px;width:min(94%,620px,calc((var(--h) - 204px)*2.6));pointer-events:none;align-items:flex-end}
@@ -72,6 +72,15 @@ nav button[aria-current=page]{background:var(--paper);color:var(--ink)}
 @media(min-width:760px){.stage.two{grid-template-columns:1fr 1fr;align-items:center}.pad button{min-height:74px}.who{width:130px}}
 .pop{animation:pop .4s}@keyframes pop{0%{transform:scale(.6)}70%{transform:scale(1.08)}}
 .got{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:14px 0}.got div{width:74px;font:600 17px/1.2 var(--num)}
+/* login */
+#login{min-height:100%;background:linear-gradient(var(--sky),var(--sky2) 60%);display:grid;align-content:center;justify-items:center;gap:12px;padding:24px 16px;text-align:center}
+#login h1{font-size:clamp(38px,8vw,50px)}#login .card{max-width:420px;display:grid;gap:12px}
+#login label{display:grid;gap:4px;text-align:left;font-weight:700}
+#login input{font:700 22px var(--num);width:100%;min-height:52px;border:3px solid var(--line);border-radius:14px;padding:4px 14px;background:#fff;color:var(--ink)}
+#login input:focus{outline:0;border-color:var(--deep)}
+.kid{background:#e4f2d6;border-radius:18px;font-weight:700;font-size:20px;display:flex;align-items:center;gap:14px;padding:8px 14px;width:100%;text-align:left}.kid .a{width:54px}.kid span{flex:1;overflow-wrap:anywhere}.kid small{font-weight:400}
+.err{color:#b3261e;font-weight:700}.link{text-decoration:underline;font-weight:600}
+.me{position:absolute;right:12px;top:12px;z-index:2;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;padding:6px 14px}
 /* parent */
 .fig{display:flex;flex-wrap:wrap;gap:12px 40px;margin-bottom:22px}.fig b{display:block;font:800 46px/1 var(--num)}
 .sheet{background:var(--paper);border-radius:22px;padding:20px;margin-bottom:16px}.sheet h3{margin:0 0 10px;font-size:20px}
@@ -85,6 +94,7 @@ dialog{border:0;border-radius:28px;background:var(--paper);color:var(--ink);text
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
 
+<main id="login" hidden></main>
 <main id="home">
   <div class="scene">
     <svg viewBox="0 0 1000 460" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
@@ -96,6 +106,7 @@ dialog{border:0;border-radius:28px;background:var(--paper);color:var(--ink);text
       <path d="M84 330h13v60h-13zM914 310h14v64h-14z" fill="#8a5a33"/>
       <path d="M0 410Q300 370 600 408T1000 396V460H0z" fill="#6fbf4b"/>
     </svg>
+    <button class="soft me" id="me"></button>
     <div class="wrap"><h1>口诀动物园</h1><p id="hint"></p><button class="big" id="go"></button></div>
     <div class="herd" id="herd"></div>
   </div>
@@ -105,7 +116,7 @@ dialog{border:0;border-radius:28px;background:var(--paper);color:var(--ink);text
 <main id="zoo" class="wrap page" hidden><h2>我的动物</h2><h3>通关礼物</h3><div class="shelf" id="shelf"></div><h3>口诀孵出的动物</h3><p id="zooMsg"></p><div class="wall" id="wall"></div></main>
 
 <main id="parent" class="wrap page" hidden>
-  <h2>给家长看</h2><p id="sync">进度保存在这台设备的浏览器里</p>
+  <h2>给家长看</h2><p>进度保存在这台设备的浏览器里，每个账号分开</p>
   <div class="fig" id="fig"></div>
   <section class="sheet"><h3>最近最容易错的</h3><div id="weak"></div></section>
   <section class="sheet"><h3>设置</h3>
@@ -114,6 +125,7 @@ dialog{border:0;border-radius:28px;background:var(--paper);color:var(--ink);text
     <label><input type="checkbox" id="all">开放全部关卡（孩子已经会背前面的）</label>
     <div class="row" style="justify-content:flex-start"><button class="soft" id="wipe">清空进度</button><button class="big" id="wipe2" hidden>确定清空，不能恢复</button></div>
   </section>
+  <section class="sheet"><h3>账号</h3><p id="acc"></p><div class="row" style="justify-content:flex-start"><button class="soft" id="out">退出登录（换人）</button><button class="soft" id="del">删除这个账号</button><button class="big" id="del2" hidden>确定删除，动物和进度都没了</button></div></section>
   <section class="sheet"><h3>怎么用</h3>每天玩一次，5 分钟左右就够。每关先跟读新口诀，再答题，过关送一只小动物。口诀先答对会得到一颗蛋，隔天还能答对才孵出动物，所以天天来比一次玩很久有效。答得慢或答错的会自动多练几次。</section>
 </main>
 
@@ -177,22 +189,42 @@ const blank=()=>({ep:0,f:{},done:{},days:[],all:false,mute:false,noread:false,st
 const clean=o=>{const p=blank();if(!o||typeof o!='object')return p;p.ep=+o.ep||0;p.st=+o.st||0;p.all=!!o.all;p.mute=!!o.mute;p.noread=!!o.noread;
  for(const k of KEYS){const s=o.f?.[k];if(s)p.f[k]={b:+s.b||0,d:+s.d||0,n:+s.n||0,lit:+s.lit||0,t:+s.t||0,r:String(s.r||'').replace(/[^01]/g,'').slice(-10)}}
  LV.forEach((_,i)=>{if(o.done?.[i])p.done[i]=1});p.days=[...new Set((Array.isArray(o.days)?o.days:[]).map(Number).filter(Boolean))];return p};
-const merge=(x,y)=>{x=clean(x);y=clean(y);if(x.ep!=y.ep)return x.ep>y.ep?x:y;const p=x;
- for(const k in y.f){const lit=p.f[k]?.lit||y.f[k].lit;if(!p.f[k]||y.f[k].t>p.f[k].t)p.f[k]=y.f[k];p.f[k].lit=lit}
- Object.assign(p.done,y.done);p.days=[...new Set([...p.days,...y.days])];if(y.st>p.st){p.st=y.st;p.all=y.all;p.mute=y.mute;p.noread=y.noread}return p};
-let P=blank();try{P=clean(JSON.parse(localStorage.getItem(KEY)))}catch{}
-let ref=null,timer=0,busy=false;
-const local=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch{}};
-const save=()=>{local();if(ref){clearTimeout(timer);timer=setTimeout(push,1500)}};
-async function push(){
- if(busy){timer=setTimeout(push,1500);return}busy=true;
- try{const s=await ref.get();if(s.metadata?.fromCache)throw 0;
-  P=merge(P,s.exists?s.data():null);local();await ref.set(JSON.parse(JSON.stringify(P)));
-  $('sync').textContent='进度已同步到你的 Claude 账号，换设备也能接着玩'}
- catch{$('sync').textContent='暂时没同步上，进度先保存在这台设备里'}
- busy=false}
-(async()=>{try{const c=window.claude;if(!c?.use)return;const [db,u]=await Promise.all([c.use('db'),c.use('user')]);if(!db||!u)return;const id=await u.id();if(!id)return;
- ref=db.doc('data/users/'+id+'/progress');await push();if(!run)render()}catch{}})();
+let P=blank(),view='home',run=null;
+/* ---------- 账号：只存在这台设备的浏览器里，密码存的是加盐哈希；用来区分孩子，不是严格的安全保护 ---------- */
+const AK='koujue-accounts',get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
+let A=get(AK);if(!Array.isArray(A?.u))A={u:[],me:''};
+const user=()=>A.u.find(x=>x.id==A.me),pkey=id=>KEY+':'+id,old=()=>{const p=!A.took&&get(KEY);return p&&Object.keys(p.f||{}).length?p:null};
+const local=()=>{if(A.me)put(pkey(A.me),P)},save=local;
+const enter1=id=>{A.me=id;put(AK,A);P=clean(get(pkey(id)));view='home';run=null;L=null;render();scrollTo(0,0)};
+if(user())P=clean(get(pkey(A.me)));else A.me='';
+const hex=b=>[...new Uint8Array(b)].map(v=>v.toString(16).padStart(2,'0')).join('');
+async function digest(pin,salt){const t=new TextEncoder(),k=await crypto.subtle.importKey('raw',t.encode(pin),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:t.encode(salt),iterations:100000},k,256))}
+const esc=t=>t.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let L=null; /* 登录页状态：m = pick / new / in / forgot */
+function drawLogin(){
+ L??={m:A.u.length?'pick':'new',err:''};const el=$('login'),who=A.u.find(x=>x.id==L.id),pin=(id,t,n)=>`<label>${t}<input id="${id}" type="password" inputmode="numeric" maxlength="8" autocomplete="${n?'new':'current'}-password"></label>`,err=L.err?`<p class="err" role="alert">${L.err}</p>`:'',back=A.u.length?'<button type="button" class="link" data-m="pick">返回</button>':'';
+ const body=L.m=='pick'?`<p class="msg">你是谁？点一下你的名字</p>${A.u.map(u=>`<button type="button" class="kid" data-in="${u.id}">${doo(A.u.indexOf(u)%13)}<span>${esc(u.n)}</span></button>`).join('')}<button type="button" class="big" data-m="new">注册新账号</button>`
+ :L.m=='new'?`<p class="msg">注册新账号</p><label>昵称（不用写真名）<input id="ln" maxlength="12" autocomplete="off"></label>${pin('lp','数字密码，4～8 位',1)}${pin('lq','再输一遍',1)}${old()?'<label style="display:flex;align-items:center;gap:10px"><input type="checkbox" id="lo" checked style="width:26px;min-height:26px;flex:none">把这台设备上以前的动物和进度给这个账号</label>':''}${err}<button class="big">注册</button>${back}`
+ :L.m=='in'?`<p class="msg">你好，${esc(who.n)}</p>${pin('lp','数字密码')}${err}<button class="big">登录</button><button type="button" class="link" data-m="forgot">忘记密码</button>${back}`
+ :`<p class="msg">重设 ${esc(who.n)} 的密码</p><label>请家长回答：${L.q[0]} × ${L.q[1]} =<input id="la" inputmode="numeric" autocomplete="off"></label>${pin('lp','新密码，4～8 位数字',1)}${pin('lq','再输一遍',1)}${err}<button class="big">保存</button>${back}`;
+ el.innerHTML=`<div style="width:130px">${pen(L.err?'think':'hi')}</div><h1>口诀动物园</h1><form class="card" novalidate>${body}</form><p>账号和进度只保存在这台设备的浏览器里</p>`}
+const mode=(m,id=L?.id)=>{L={m,id,err:'',q:[11+Math.random()*12|0,6+Math.random()*7|0]};drawLogin();if(m!='pick')$('login').querySelector('input')?.focus()};
+async function submitLogin(){
+ const v=i=>$(i)?.value.trim()||'',bad=t=>{const keep=v('ln');L.err=t;drawLogin();if(keep)$('ln').value=keep};
+ if(L.busy)return;const pin=v('lp');
+ if(L.m!='in'){
+  if(L.m=='forgot'&&+v('la')!=L.q[0]*L.q[1])return bad('算式不对，请家长再算一次');
+  if(L.m=='new'){if(!v('ln'))return bad('先写一个昵称');if(A.u.some(u=>u.n.toLowerCase()==v('ln').toLowerCase()))return bad('这台设备上已经有这个名字了')}
+  if(!/^\d{4,8}$/.test(pin))return bad('密码要 4 到 8 位数字');if(pin!=v('lq'))return bad('两次输入的密码不一样')}
+ L.busy=true;
+ try{let u=A.u.find(x=>x.id==L.id);
+  if(L.m=='in'){if(await digest(pin,u.s)!=u.h){L.busy=false;return bad('密码不对，再试一次')}}
+  else{const s=hex(crypto.getRandomValues(new Uint8Array(16))),h=await digest(pin,s);
+   if(L.m=='new'){u={id:'k'+Date.now().toString(36),n:v('ln')};const o=$('lo')?.checked&&old();if(o&&put(pkey(u.id),clean(o)))A.took=1;A.u.push(u)}
+   u.s=s;u.h=h;if(!put(AK,A)){A=get(AK)||{u:[],me:''};throw 0}}
+  enter1(u.id)}
+ catch{L.busy=false;bad('这个浏览器不能保存账号，请用 https 网址打开，不要用无痕模式')}}
+function signOut(){resetRead();hush();run=null;A.me='';put(AK,A);P=blank();L=null;render();scrollTo(0,0)}
 
 const F=k=>P.f[k]||{b:0,d:0,n:0,lit:0,t:0,r:''};
 const state=k=>{const s=F(k);return s.lit?'lit':s.n?'egg':'nest'};
@@ -259,7 +291,6 @@ function record(){
 function playMine(){hush();au.onended=null;au.src=rd.url;au.play().catch(()=>{})}
 
 /* ---------- session ---------- */
-let view='home',run=null;
 const shuffle=a=>{for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const ask=(k,q)=>({k,q:q||(F(k).b>0&&Math.random()<.3?'C':Math.random()<.5?'A':'B'),flip:Math.random()<.5});
 function start(lvl){
@@ -313,8 +344,11 @@ function drawPlay(){
  el.innerHTML=top+`<div class="stage two"><div class="card"><div class="duo ${done?'pop':''}"><div class="who">${pen(done?'yay':'think')}</div><div class="who">${pic(it.k,state(it.k)=='nest'?'egg':state(it.k))}</div></div><p class="q">${q}</p><p class="msg" role="status">${done?'答对了！'+full(it.k):it.q=='A'?'接着往下背，填数字':'填上数字'}</p></div>
  ${done?`<button class="big" data-do="next">下一题</button>`:`<div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="${n}">${n}</button>`).join('')}<button class="del" data-k="del">删除</button><button data-k="0">0</button><button class="ok" data-k="ok">确定</button></div>`}</div>`}
 function render(){
- for(const v of ['home','zoo','parent'])$(v).hidden=!!run||view!=v;
- $('play').hidden=!run;$('nav').hidden=!!run;
+ const me=user();$('login').hidden=!!me;
+ for(const v of ['home','zoo','parent'])$(v).hidden=!me||!!run||view!=v;
+ $('play').hidden=!me||!run;$('nav').hidden=!me||!!run;
+ if(!me){if(!L)drawLogin();return}
+ $('me').textContent=me.n+' · 换人';$('acc').textContent='现在登录的是：'+me.n;$('del2').hidden=true;
  if(run){drawPlay();return}
  document.querySelectorAll('nav button').forEach(b=>b.dataset.v==view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
  const lit=KEYS.filter(k=>state(k)=='lit'),eggs=KEYS.filter(k=>state(k)=='egg').length,d=due();
@@ -336,6 +370,12 @@ function render(){
 function go(v){run=null;resetRead();hush();view=v;run=null;render();scrollTo(0,0)}
 
 /* ---------- events ---------- */
+$('login').onclick=e=>{const b=e.target.closest('button');if(b?.dataset.in)mode('in',b.dataset.in);else if(b?.dataset.m)mode(b.dataset.m)};
+$('login').onsubmit=e=>{e.preventDefault();submitLogin()};
+$('login').oninput=e=>{if(/^l[pq]$/.test(e.target.id))e.target.value=e.target.value.replace(/\D/g,'')};
+$('me').onclick=$('out').onclick=signOut;
+$('del').onclick=()=>{$('del2').hidden=false};
+$('del2').onclick=()=>{const id=A.me;A.u=A.u.filter(u=>u.id!=id);try{localStorage.removeItem(pkey(id))}catch{}signOut()};
 $('nav').onclick=e=>{const v=e.target.closest('button')?.dataset.v;if(v)go(v)};
 $('path').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled)start(+b.dataset.l)};
 $('wall').onclick=e=>{const k=e.target.closest('button')?.dataset.c;if(!k)return;
@@ -350,9 +390,7 @@ $('all').onchange=e=>{P.all=e.target.checked;P.st=Date.now();save()};
 $('wipe').onclick=()=>{$('wipe2').hidden=false};
 $('wipe2').onclick=()=>{P={...blank(),ep:Date.now(),mute:P.mute,noread:P.noread};save();render()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!run)render()});
-const boot=d=>{if(d?.view)view=d.view;if(d?.run?.q){run=d.run;run.t0=Date.now();if(run.ph=='right'){next();return}}render()};
-const hot=window.claude?.hot;hot?.snapshot?.(()=>({view,run}));
-render();if(hot?.ready)hot.ready(boot);else if(hot?.data)boot(hot.data);
+render();
 }
 </script>
 </body>
