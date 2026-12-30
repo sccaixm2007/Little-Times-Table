@@ -210,7 +210,7 @@ function note(f,at=0,vol=.16,len=.7){if(P.mute)return;try{ac??=new (window.Audio
 const SFX={tap:()=>note(523,0,.05,.18),right:()=>[784,988,1175].forEach((f,i)=>note(f,i*.08)),wrong:()=>[392,330].forEach((f,i)=>note(f,i*.14,.12)),end:()=>[523,659,784,1047,1319,1568].forEach((f,i)=>note(f,i*.11,.15,1))};
 /* 朗读：先播 audio/ 里的录音，播不了再用设备自带语音 */
 const au=new Audio();let token=0;
-function hush(){token++;au.pause();try{speechSynthesis.cancel()}catch{}}
+function hush(){clearTimeout(auto);token++;au.pause();try{speechSynthesis.cancel()}catch{}}
 function say(id,text,wait=0,then){hush();const me=token,fin=()=>{if(me==token&&then){const f=then;then=null;f()}};
  if(P.mute){setTimeout(fin,1300);return}
  const robot=()=>{if(me!=token)return;try{const u=new SpeechSynthesisUtterance(text);u.lang='zh-CN';u.rate=.85;u.onend=fin;speechSynthesis.speak(u)}catch{}};
@@ -221,27 +221,39 @@ function say(id,text,wait=0,then){hush();const me=token,fin=()=>{if(me==token&&t
 /* ---------- 跟读：录音只放在内存里供回放，听到约 0.4 秒以上的人声就算读过 ---------- */
 let rd={st:'idle',url:''},rec=null;
 const canMic=()=>!P.noread&&!!navigator.mediaDevices?.getUserMedia&&!!(window.AudioContext||window.webkitAudioContext);
-function resetRead(){rec?.cancel();rec=null;if(rd.url)URL.revokeObjectURL(rd.url);rd={st:P.noread?'skip':canMic()?'idle':'nomic',url:''}}
+/* 麦克风整段跟读只申请一次，跟读结束就关掉。iPad/iPhone 开着麦克风时外放声音会变小，所以每句用完就关 */
+let mic=null,auto=0;
+const IOS=/iP(ad|hone|od)/.test(navigator.userAgent)||navigator.platform=='MacIntel'&&navigator.maxTouchPoints>1;
+const micOff=()=>{mic?.getTracks().forEach(t=>t.stop());mic=null};
+const reading=()=>run?.ph=='learn';
+function resetRead(){clearTimeout(auto);rec?.cancel();rec=null;if(rd.url)URL.revokeObjectURL(rd.url);rd={st:P.noread?'skip':canMic()?'idle':'nomic',url:''};if(!reading())micOff()}
 function record(){
  if(rec)return;hush();resetRead();
- let dead=false,timer=0,stream,mr,chunks=[],ctx;const frames=[];rd.st='rec';
- const free=()=>{clearInterval(timer);stream?.getTracks().forEach(t=>t.stop());ctx?.close().catch(()=>{})};
- const me=rec={cancel(){dead=true;try{if(mr?.state=='recording')mr.stop()}catch{}free()},stop(){dead=true;rec=null;rd.st='idle';free();render()}};
- render();
- const th=()=>{const s=[...frames].sort((a,b)=>a-b);return Math.max((s[s.length*.15|0]||.005)*3,.012)};
+ let dead=false,timer=0,mr,ctx;const chunks=[],frames=[];
+ const free=()=>{clearInterval(timer);ctx?.close().catch(()=>{});if(IOS||!reading())micOff()};
+ const me=rec={cancel(){dead=true;try{if(mr?.state=='recording')mr.stop()}catch{}free()},stop(){}};
+ const live=()=>mic?.getAudioTracks().some(t=>t.readyState=='live');
+ rd.st=live()?'rec':'ask';render();
+ /* 人声门限：比环境噪音高，又不超过最响处的三分之一左右，这样有噪音或一上来就读都能分清 */
+ const measure=()=>{const a=[...frames].sort((x,y)=>x-y),floor=a[a.length*.15|0]||0,peak=a[a.length*.98|0]||0;return {lim:Math.max(.01,Math.min(floor*3,peak*.35)),voice:peak>.02&&peak>floor*2.5}};
  (async()=>{
   try{ctx=new (window.AudioContext||webkitAudioContext)();ctx.resume().catch(()=>{});
-   stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});if(dead){free();return}
-   const an=ctx.createAnalyser(),buf=new Float32Array(an.fftSize=1024);ctx.createMediaStreamSource(stream).connect(an);
-   try{const t=['audio/webm','audio/mp4','audio/ogg'].find(t=>MediaRecorder.isTypeSupported(t));mr=new MediaRecorder(stream,t?{mimeType:t}:undefined);mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);mr.start()}catch{mr=null}
-   const t0=Date.now();let last=t0;
-   const end=async()=>{if(dead)return;dead=true;clearInterval(timer);const lim=th(),ms=frames.filter(f=>f>lim).length*(Date.now()-t0)/Math.max(frames.length,1);
+   if(!live()){const got=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+    if(dead&&!reading()){got.getTracks().forEach(t=>t.stop());return}mic=got;if(dead)return}
+   rd.st='rec';render();
+   const an=ctx.createAnalyser(),buf=new Float32Array(an.fftSize=1024);ctx.createMediaStreamSource(mic).connect(an);
+   try{const t=['audio/webm','audio/mp4','audio/ogg'].find(t=>MediaRecorder.isTypeSupported(t));mr=new MediaRecorder(mic,t?{mimeType:t}:undefined);mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);mr.start()}catch{mr=null}
+   const t0=Date.now();
+   const spoken=()=>{const m=measure();return m.voice?frames.filter(f=>f>m.lim).length*(Date.now()-t0)/frames.length:0};
+   const end=async()=>{if(dead)return;dead=true;clearInterval(timer);const ms=frames.length?spoken():0;
     if(mr?.state=='recording')await new Promise(r=>{mr.onstop=r;mr.stop();setTimeout(r,1000)});free();if(rec!=me)return;rec=null;
-    if(ms>=400){rd.st='ok';if(chunks.length)rd.url=URL.createObjectURL(new Blob(chunks,{type:chunks[0].type||mr.mimeType}));SFX.right()}else rd.st='quiet';render()};
+    if(ms>=400){rd.st='ok';if(chunks.length)rd.url=URL.createObjectURL(new Blob(chunks,{type:chunks[0].type||mr.mimeType}));SFX.right();render();auto=setTimeout(next,3500)}else{rd.st='quiet';render()}};
    me.stop=end;
-   timer=setInterval(()=>{an.getFloatTimeDomainData(buf);let s=0;for(const x of buf)s+=x*x;const v=Math.sqrt(s/buf.length);frames.push(v);const l=th(),i=document.querySelector('.lv i');if(i)i.style.width=Math.min(100,v*700)+'%';
-    if(v>l)last=Date.now();const spoke=frames.filter(f=>f>l).length>8;
-    if(Date.now()-t0>8000||spoke&&Date.now()-last>1500)end()},30)}
+   timer=setInterval(()=>{an.getFloatTimeDomainData(buf);let s=0;for(const x of buf)s+=x*x;const v=Math.sqrt(s/buf.length);if(Date.now()-t0<150)return;frames.push(v);
+    const i=document.querySelector('.lv i');if(i)i.style.width=Math.min(100,v*700)+'%';
+    const {lim}=measure(),tail=frames.slice(-Math.max(8,Math.round(1000/((Date.now()-t0)/frames.length))));
+    /* 说过话，而且最近 1 秒里九成时间是安静的，就自动结束 */
+    if(Date.now()-t0>6000||spoken()>=400&&tail.filter(f=>f>lim).length<tail.length*.1)end()},30)}
   catch{const gone=dead;dead=true;free();if(gone||rec!=me)return;rec=null;rd.st='nomic';render()}
  })()}
 function playMine(){hush();au.onended=null;au.src=rd.url;au.play().catch(()=>{})}
@@ -258,7 +270,7 @@ function start(lvl){
   q.push(...shuffle(ks.map(k=>ask(k,'A'))),...shuffle([...ks.map(k=>ask(k,'B')),...old.map(k=>ask(k))]))}
  run={lvl,q,i:0,inp:'',ph:'ask',t0:Date.now(),hatch:[],egg:[],re:{}};enter()}
 function enter(){const it=run.q[run.i];if(!it){finish();return}
- resetRead();run.inp='';run.ph=it.q=='L'?'learn':'ask';run.t0=Date.now();render();scrollTo(0,0);voice()}
+ run.inp='';run.ph=it.q=='L'?'learn':'ask';resetRead();run.t0=Date.now();render();scrollTo(0,0);voice()}
 function voice(wait,then){if(rec)return;const it=run?.q[run.i];if(!it)return;const [a,b]=ab(it.k),x=it.flip?b:a,y=it.flip?a:b;
  if(['learn','wrong','right'].includes(run.ph))say('f-'+it.k,full(it.k),wait,then);
  else if(it.q=='A')say('h-'+it.k,head(it.k),wait);
@@ -276,7 +288,7 @@ function next(){if(rec)return;hush();if(!run||run.ph=='end')return;run.i++;enter
 function finish(){run.ph='end';if(run.lvl!=null){if(!P.done[run.lvl])run.gift='box';P.done[run.lvl]=1}save();render();if(run.gift){SFX.end();return}SFX.end();run.hatch.length?say('hatch','新的小动物孵出来啦',800):say('end','太棒啦，今天完成了',800)}
 function key(d){if(!run||!['ask','retry'].includes(run.ph))return;if(d=='ok'){submit();return}SFX.tap();
  run.inp=d=='del'?run.inp.slice(0,-1):(run.inp+d).slice(0,2);const b=document.querySelector('.q .box');if(b)b.textContent=run.inp}
-function quit(){resetRead();hush();run=null;render()}
+function quit(){run=null;resetRead();hush();render()}
 
 /* ---------- drawing ---------- */
 const dots=k=>{const [a,b]=ab(k),w=Math.min(30,Math.floor(270/b));return `<div class="dots" role="img" aria-label="${a} 排，每排 ${b} 只" style="grid-template-columns:repeat(${b},${w}px)">${`<svg class="a" viewBox="0 0 100 100"><use href="#n${b}" width="100" height="100"/></svg>`.repeat(a*b)}</div><p>${a} 排，每排 ${b} 只，一共 ${a*b} 只</p>`};
@@ -293,8 +305,8 @@ function drawPlay(){
  const [a,b]=ab(it.k),x=it.flip?b:a,y=it.flip?a:b,done=run.ph=='right',box=`<span class="box">${done?answer(it):run.inp}</span>`;
  const top=`<div class="top"><button class="soft" data-do="quit">退出</button><div class="bar" role="progressbar" aria-label="进度" aria-valuenow="${run.i}" aria-valuemax="${run.q.length}"><i style="width:${run.i/run.q.length*100}%"></i></div><button class="soft" data-do="voice">再听</button></div>`;
  if(run.ph=='learn'){const n=run.q.filter(x=>x.q=='L').length,last=run.i+1>=n,st=rd.st,big=(d,t)=>`<button class="big" data-do="${d}">${t}</button>`,soft=(d,t)=>`<button class="soft" data-do="${d}">${t}</button>`,go=last?'开始答题':'下一句';
-  const msg={idle:'听一听，再跟着读',rec:'正在听，大声读出来',ok:'读得真好！',quiet:'没听到声音，靠近一点再读一次',nomic:'这里用不了麦克风，大声读一遍吧',skip:'跟着念一遍'}[st];
-  const btn={idle:big('rec','开始跟读')+soft('voice','再听一遍'),rec:big('stop','读完了'),ok:big('next',go)+(rd.url?soft('mine','听听自己'):'')+soft('rec','再读一次'),quiet:big('rec','再读一次')+soft('next','我读完了'),nomic:big('next','我读完了')+soft('voice','再听一遍'),skip:big('next',go)+soft('voice','再听一遍')}[st];
+  const msg={idle:'听一听，再跟着读',ask:'请在浏览器提示里点“允许”，就能录音了',rec:'正在听，大声读出来',ok:'读得真好！',quiet:'没听到声音，靠近一点再读一次',nomic:'这里用不了麦克风，大声读一遍吧',skip:'跟着念一遍'}[st];
+  const btn={idle:big('rec','开始跟读')+soft('voice','再听一遍'),ask:soft('nomic','不用录音，我读完了'),rec:big('stop','读完了'),ok:big('next',go)+(rd.url?soft('mine','听听自己'):'')+soft('rec','再读一次'),quiet:big('rec','再读一次')+soft('next','我读完了'),nomic:big('next','我读完了')+soft('voice','再听一遍'),skip:big('next',go)+soft('voice','再听一遍')}[st];
   el.innerHTML=top+`<div class="stage"><div class="card"><div class="pal">${pen(st=='ok'?'yay':st=='rec'?'think':'hi')}</div><p>先跟读，再答题（${run.i+1}/${n}）</p><p class="kj">${full(it.k)}</p><p class="q">${eq(it.k)}</p>${dots(it.k)}<p class="msg" role="status">${msg}</p>${st=='rec'?'<div class="lv"><i></i></div>':''}<div class="row">${btn}</div></div></div>`;return}
  if(run.ph=='wrong'){el.innerHTML=top+`<div class="stage"><div class="card"><div class="pal">${pen('hug')}</div><p class="msg">没关系，一起看看</p><p class="kj">${full(it.k)}</p><p class="q">${eq(it.k)}</p>${dots(it.k)}<div class="row"><button class="big" data-do="retry">再试一次</button></div></div></div>`;return}
  const q=it.q=='A'?`${head(it.k)}${box}`:it.q=='B'?`${x}×${y}=${box}`:`${x}×${box}=${a*b}`;
@@ -321,7 +333,7 @@ function render(){
   $('weak').className=bad.length?'weak':'';
   $('weak').innerHTML=bad.length?bad.map(x=>`<b>${full(x.k)}</b><i style="width:${x.n/x.m*100}%"></i><span>${x.m} 次错 ${x.n} 次</span>`).join(''):'还没有错过的口诀，练几天再来看。';
   $('snd').checked=!P.mute;$('all').checked=P.all;$('rdg').checked=!P.noread;$('wipe2').hidden=true}}
-function go(v){resetRead();hush();view=v;run=null;render();scrollTo(0,0)}
+function go(v){run=null;resetRead();hush();view=v;run=null;render();scrollTo(0,0)}
 
 /* ---------- events ---------- */
 $('nav').onclick=e=>{const v=e.target.closest('button')?.dataset.v;if(v)go(v)};
@@ -330,7 +342,7 @@ $('wall').onclick=e=>{const k=e.target.closest('button')?.dataset.c;if(!k)return
  $('dlg').innerHTML=`<div class="who">${pic(k,state(k))}</div><p>${state(k)=='lit'?NAMES[ab(k)[1]]:state(k)=='egg'?'一颗蛋，隔天答对就会孵出来':'还没学到'}</p><p class="kj">${full(k)}</p><p class="q">${eq(k)}</p>${dots(k)}<div class="row"><button class="big" id="hear">听一听</button><button class="soft" id="shut">关闭</button></div>`;
  $('hear').onclick=()=>say('f-'+k,full(k));$('shut').onclick=()=>$('dlg').close();$('dlg').showModal();say('f-'+k,full(k))};
 $('play').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.k){key(b.dataset.k);return}
- const d=b.dataset.do;if(d=='quit')quit();else if(d=='zoo')go('zoo');else if(d=='voice'){if(run.ph!='right')voice()}else if(d=='next')next();else if(d=='rec')record();else if(d=='stop')rec?.stop();else if(d=='mine')playMine();else if(d=='open'){run.gift='open';render();SFX.right();say('gift-'+run.lvl,`恭喜过关！送给你一只${GIFTS[run.lvl].n}！`,500)}else if(d=='retry'){run.ph='retry';run.inp='';render()}};
+ const d=b.dataset.do;if(d=='quit')quit();else if(d=='zoo')go('zoo');else if(d=='voice'){if(run.ph!='right')voice()}else if(d=='next')next();else if(d=='rec')record();else if(d=='nomic'){resetRead();next()}else if(d=='stop')rec?.stop();else if(d=='mine')playMine();else if(d=='open'){run.gift='open';render();SFX.right();say('gift-'+run.lvl,`恭喜过关！送给你一只${GIFTS[run.lvl].n}！`,500)}else if(d=='retry'){run.ph='retry';run.inp='';render()}};
 addEventListener('keydown',e=>{if(!run||e.ctrlKey||e.metaKey)return;if(/^\d$/.test(e.key))key(e.key);else if(e.key=='Backspace')key('del');else if(e.key=='Enter'){if(['ask','retry'].includes(run.ph)){e.preventDefault();submit()}else if(run.ph!='end'&&!e.repeat){e.preventDefault();document.querySelector('#play .big')?.click()}}});
 $('snd').onchange=e=>{P.mute=!e.target.checked;if(P.mute)hush();P.st=Date.now();save()};
 $('rdg').onchange=e=>{P.noread=!e.target.checked;P.st=Date.now();save()};
